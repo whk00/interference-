@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Water Wave Double-Slit Interference Simulator V5</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",Arial,sans-serif;background:#eef5ff;color:#1f2937}
+  .wrap{max-width:1380px;margin:0 auto;padding:18px}
+  h1{margin:0 0 8px;font-size:clamp(1.4rem,2.2vw,2.1rem)}
+  .sub{margin:0 0 16px;color:#5f6b7a;line-height:1.5}
+  .grid{display:grid;grid-template-columns:minmax(380px,1fr) 370px;gap:18px;align-items:start}
+  .card{background:white;border:1px solid #d7e0ea;border-radius:18px;box-shadow:0 12px 28px rgba(15,23,42,.10);overflow:hidden}
+  .sim{padding:14px}
+  .side{padding:16px;display:grid;gap:14px}
+  canvas{display:block;width:100%;border:1px solid #d6e1ec;border-radius:14px;background:white}
+  #patternCanvas{height:min(66vh,720px);min-height:430px;background:#e5e5e5}
+  #waveCanvas{height:360px;background:#fdfdfd}
+  #graphCanvas{height:270px;margin-top:12px;background:white}
+  .hidden{display:none!important}
+  .group{border-bottom:1px solid #edf2f7;padding-bottom:14px}
+  .group:last-child{border-bottom:0;padding-bottom:0}
+  .title{font-weight:800;margin-bottom:10px}
+  label{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin:9px 0;font-size:.93rem}
+  input[type=range]{grid-column:1/3;width:100%;accent-color:#2563eb}
+  input[type=checkbox]{accent-color:#2563eb}
+  select,button{font:inherit;border-radius:12px;padding:9px 10px;border:1px solid #cbd5e1;background:#fff;color:#1f2937}
+  button{cursor:pointer;border:0;background:#2563eb;color:white;font-weight:800;box-shadow:0 8px 18px rgba(37,99,235,.2)}
+  button.secondary{background:#e5e7eb;color:#111827;box-shadow:none}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .readout{padding:12px 14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;font-size:.92rem;line-height:1.55}
+  .pill{display:inline-block;padding:3px 8px;border-radius:999px;color:#fff;font-size:.78rem;font-weight:800;margin-right:6px}
+  .green{background:#059669}.amber{background:#d97706}.blue{background:#2563eb}
+  .legend{display:flex;gap:10px 14px;flex-wrap:wrap;padding:10px 4px 0;color:#5f6b7a;font-size:.86rem}
+  .legend span:before{content:"";display:inline-block;width:12px;height:3px;border-radius:999px;vertical-align:middle;margin-right:6px;background:currentColor}
+  .lblue{color:#2563eb}.lred{color:#dc2626}.lgreen{color:#059669}.lblack{color:#111827}
+  .hint{margin:8px 0 0;color:#5f6b7a;font-size:.86rem;line-height:1.45}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}#patternCanvas{height:56vh;min-height:360px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Water Wave Double-Slit Interference Simulator｜水波雙縫干涉模擬器</h1>
+  <p class="sub">Pattern View shows nodal / antinodal lines. Waveform View shows the two arriving waves and states the path difference directly as a multiple of λ. 圖樣模式顯示節線／腹線；波形模式會直接顯示路程差是幾多個 λ。</p>
+
+  <div class="grid">
+    <section class="card sim">
+      <div id="patternSection">
+        <canvas id="patternCanvas"></canvas>
+        <div class="legend">
+          <span class="lblue">antinodal line 腹線</span>
+          <span class="lred">nodal line 節線</span>
+          <span class="lblack">wavefront 波陣面</span>
+        </div>
+        <p class="hint">Click any point to show Δr in terms of λ. 點擊任意位置可顯示 Δr 是多少個 λ。</p>
+      </div>
+
+      <div id="waveSection" class="hidden">
+        <canvas id="waveCanvas"></canvas>
+        <p class="hint">Drag point P, or use the Δr buttons. 拖動 P，或使用 Δr 預設按鈕。</p>
+        <canvas id="graphCanvas"></canvas>
+        <div class="legend">
+          <span class="lblue">wave from slit 1 來自狹縫1的波</span>
+          <span class="lred">wave from slit 2 來自狹縫2的波</span>
+          <span class="lgreen">resultant wave 合成波</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="card side">
+      <div class="group">
+        <div class="title">Mode｜模式</div>
+        <label>View｜顯示
+          <select id="viewMode">
+            <option value="pattern">Pattern view 圖樣模式</option>
+            <option value="waveform">Waveform view 波形模式</option>
+          </select>
+        </label>
+        <div class="row"><button id="playBtn">Pause 暫停</button><button id="resetBtn" class="secondary">Reset 重設</button></div>
+      </div>
+
+      <div class="group">
+        <div class="title">Source settings｜波源設定</div>
+        <label>Source relation｜波源關係
+          <select id="phaseMode">
+            <option value="0">In phase 同相</option>
+            <option value="3.141592653589793">Antiphase 反相</option>
+          </select>
+        </label>
+        <label>Wavelength λ｜波長 <b id="lambdaVal"></b><input id="lambda" type="range" min="20" max="90" value="28"></label>
+        <label>Slit separation d｜雙縫距離 <b id="sepVal"></b><input id="sep" type="range" min="90" max="260" value="190"></label>
+        <label>Amplitude A｜振幅 <b id="ampVal"></b><input id="amp" type="range" min="8" max="28" value="15"></label>
+        <label>Animation speed｜動畫速度 <b id="speedVal"></b><input id="speed" type="range" min="0" max="120" value="48"></label>
+      </div>
+
+      <div id="patternControls" class="group">
+        <div class="title">Pattern options｜圖樣選項</div>
+        <label><span>Show antinodal lines｜顯示腹線</span><input id="showAnti" type="checkbox" checked></label>
+        <label><span>Show nodal lines｜顯示節線</span><input id="showNode" type="checkbox" checked></label>
+        <label><span>Show wavefronts｜顯示波陣面</span><input id="showFront" type="checkbox" checked></label>
+        <label><span>Show order labels｜顯示級次</span><input id="showLabels" type="checkbox" checked></label>
+      </div>
+
+      <div id="waveControls" class="group hidden">
+        <div class="title">Waveform options｜波形選項</div>
+        <div class="row3">
+          <button id="b0" class="secondary">Δr≈0</button>
+          <button id="bhalf" class="secondary">Δr≈λ/2</button>
+          <button id="b1" class="secondary">Δr≈λ</button>
+        </div>
+        <p class="hint">The diagram now states Δr/λ directly. 圖中會直接顯示 Δr/λ。</p>
+      </div>
+
+      <div class="group">
+        <div class="title">Analysis｜分析</div>
+        <div id="readout" class="readout"></div>
+      </div>
+
+      <div class="group">
+        <div class="title">Physics｜物理重點</div>
+        <div class="readout">
+          <b>In phase 同相：</b><br>
+          Δr = mλ → constructive 相長<br>
+          Δr = (m + 1/2)λ → destructive 相消<br><br>
+          <b>Antiphase 反相：</b><br>
+          the two conditions are reversed. 兩條件互換。
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const pc=document.getElementById('patternCanvas'), px=pc.getContext('2d');
+const wc=document.getElementById('waveCanvas'), wx=wc.getContext('2d');
+const gc=document.getElementById('graphCanvas'), gx=gc.getContext('2d');
+const E={
+  view:document.getElementById('viewMode'), phase:document.getElementById('phaseMode'),
+  lam:document.getElementById('lambda'), sep:document.getElementById('sep'), amp:document.getElementById('amp'), speed:document.getElementById('speed'),
+  lval:document.getElementById('lambdaVal'), sval:document.getElementById('sepVal'), aval:document.getElementById('ampVal'), spval:document.getElementById('speedVal'),
+  anti:document.getElementById('showAnti'), node:document.getElementById('showNode'), front:document.getElementById('showFront'), labels:document.getElementById('showLabels'),
+  ps:document.getElementById('patternSection'), ws:document.getElementById('waveSection'), pcnt:document.getElementById('patternControls'), wcnt:document.getElementById('waveControls'),
+  read:document.getElementById('readout'), play:document.getElementById('playBtn'), reset:document.getElementById('resetBtn'),
+  b0:document.getElementById('b0'), bh:document.getElementById('bhalf'), b1:document.getElementById('b1')
+};
+let t=0, paused=false, init=false, pPoint={x:0,y:0}, sPoint={x:0,y:0}, dragging=false;
+
+function resize(c,ctx){const r=c.getBoundingClientRect(),d=Math.max(1,Math.min(2,devicePixelRatio||1));c.width=Math.max(10,Math.round(r.width*d));c.height=Math.max(10,Math.round(r.height*d));ctx.setTransform(d,0,0,d,0,0);}
+function resizeAll(){resize(pc,px);resize(wc,wx);resize(gc,gx);if(!init){let r=pc.getBoundingClientRect();pPoint={x:r.width*.62,y:r.height*.48};r=wc.getBoundingClientRect();sPoint={x:r.width*.84,y:r.height*.5};init=true;}draw();}
+function P(){return{view:E.view.value,phase:+E.phase.value,lam:+E.lam.value,sep:+E.sep.value,amp:+E.amp.value,speed:+E.speed.value/25,anti:E.anti.checked,node:E.node.checked,front:E.front.checked,labels:E.labels.checked};}
+function ui(p){E.lval.textContent=p.lam+'px';E.sval.textContent=p.sep+'px';E.aval.textContent=p.amp+'px';E.spval.textContent=p.speed.toFixed(1)+'×';E.play.textContent=paused?'Play 播放':'Pause 暫停';const pat=p.view==='pattern';E.ps.classList.toggle('hidden',!pat);E.ws.classList.toggle('hidden',pat);E.pcnt.classList.toggle('hidden',!pat);E.wcnt.classList.toggle('hidden',pat);}
+function D(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function srcPattern(w,h,sep){return[{x:w/2-sep/2,y:h-46},{x:w/2+sep/2,y:h-46}];}
+function srcWave(w,h,sep){return[{x:w*.28,y:h/2-sep/2},{x:w*.28,y:h/2+sep/2}];}
+function cls(dr,lam,phase){const phi=2*Math.PI*dr/lam+phase, A=2*Math.abs(Math.cos(phi/2));let kind='Partial interference 部分干涉',pill='blue';if(A>1.82){kind='Constructive interference 相長干涉';pill='green';}if(A<.20){kind='Destructive interference 相消干涉';pill='amber';}return{A,kind,pill,n:dr/lam};}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);}
+function lineEnd(cx,cy,th,w,top){const dx=Math.sin(th),dy=-Math.cos(th),cs=[];if(dx>0)cs.push((w-cx)/dx);if(dx<0)cs.push((0-cx)/dx);if(dy<0)cs.push((top-cy)/dy);const q=Math.min(...cs.filter(v=>v>0));return{x:cx+dx*q,y:cy+dy*q};}
+function label(ctx,text,x,y,side,color,w){ctx.save();ctx.font='bold 14px sans-serif';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';const m=ctx.measureText(text).width;if(side==='left')x=Math.max(8+m/2,x);if(side==='right')x=Math.min(w-8-m/2,x);ctx.fillText(text,x,y);ctx.restore();}
+
+function drawPattern(p){
+  const r=pc.getBoundingClientRect(),w=r.width,h=r.height,s=srcPattern(w,h,p.sep),mid={x:w/2,y:h-46};
+  px.clearRect(0,0,w,h);px.fillStyle='#dfdfdf';px.fillRect(0,0,w,h);
+  if(p.front){px.strokeStyle='rgba(17,24,39,.68)';px.lineWidth=1.1;const maxR=Math.hypot(w,h);for(const [i,a] of s.entries()){let off=(((t-(i? p.phase:0))/(2*Math.PI))*p.lam)%p.lam;if(off<0)off+=p.lam;for(let rad=Math.max(8,off);rad<maxR;rad+=p.lam/2){px.beginPath();px.arc(a.x,a.y,rad,Math.PI,2*Math.PI);px.stroke();}}}
+  px.strokeStyle='#2563eb';px.lineWidth=2;px.beginPath();px.moveTo(0,h-45);px.lineTo(w,h-45);px.stroke();
+  px.setLineDash([8,8]);px.strokeStyle='rgba(0,0,0,.42)';px.beginPath();px.moveTo(w/2,10);px.lineTo(w/2,h-45);px.stroke();px.setLineDash([]);
+  const inP=p.phase===0,maxA=Math.floor(p.sep/p.lam),maxN=Math.floor(p.sep/p.lam-.5);
+  function ray(th,col,txt){const e=lineEnd(mid.x,mid.y,th,w,0);px.strokeStyle=col;px.lineWidth=1.8;px.beginPath();px.moveTo(mid.x,mid.y);px.lineTo(e.x,e.y);px.stroke();if(p.labels){const x=mid.x+.92*(e.x-mid.x),y=Math.max(16,mid.y+.92*(e.y-mid.y));label(px,txt,x,y,th<0?'left':th>0?'right':'center',col,w);}}
+  if(p.anti){for(let m=0;m<=maxA;m++){let ratio=inP?m*p.lam/p.sep:(m+.5)*p.lam/p.sep;if(Math.abs(ratio)>1)continue;let th=Math.asin(ratio);if(m===0)ray(0,'#2563eb','m=0');else{ray(-th,'#2563eb',`m=-${m}`);ray(th,'#2563eb',`m=${m}`);}}}
+  if(p.node){for(let n=0;n<=maxN;n++){let ratio=inP?(n+.5)*p.lam/p.sep:n*p.lam/p.sep;if(Math.abs(ratio)>1)continue;let th=Math.asin(ratio),val=n+.5;if(!inP&&n===0)ray(0,'#dc2626','n=0');else{ray(-th,'#dc2626',`n=-${val}`);ray(th,'#dc2626',`n=${val}`);}}}
+  px.fillStyle='#111827';px.font='bold 16px sans-serif';px.textAlign='center';for(const [i,a] of s.entries()){px.beginPath();px.arc(a.x,a.y,5.3,0,2*Math.PI);px.fill();px.fillText('S'+(i+1),a.x,a.y+26);}
+  pPoint.x=Math.max(16,Math.min(w-16,pPoint.x));pPoint.y=Math.max(16,Math.min(h-68,pPoint.y));
+  px.fillStyle='#111827';px.beginPath();px.arc(pPoint.x,pPoint.y,5.4,0,2*Math.PI);px.fill();
+  px.setLineDash([6,5]);px.strokeStyle='rgba(0,0,0,.55)';px.lineWidth=1.5;for(const a of s){px.beginPath();px.moveTo(a.x,a.y);px.lineTo(pPoint.x,pPoint.y);px.stroke();}px.setLineDash([]);
+  const r1=D(pPoint,s[0]),r2=D(pPoint,s[1]),c=cls(Math.abs(r2-r1),p.lam,p.phase),lx=Math.min(w-210,pPoint.x+12),ly=Math.max(12,pPoint.y-44);
+  px.fillStyle='rgba(255,255,255,.90)';px.strokeStyle='rgba(17,24,39,.25)';rr(px,lx,ly,196,34,8);px.fill();px.stroke();
+  px.fillStyle=c.pill==='green'?'#059669':c.pill==='amber'?'#d97706':'#374151';px.font='bold 14px sans-serif';px.textAlign='left';px.fillText(`Δr ≈ ${c.n.toFixed(2)}λ`,lx+12,ly+22);
+  readout(r1,r2,p);
+}
+function wavy(ctx,a,b,col,phase=0,lam=28,amp=7){const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,pxx=-uy,pyy=ux;ctx.strokeStyle=col;ctx.lineWidth=1.8;ctx.beginPath();const N=Math.max(80,Math.floor(L/3));for(let i=0;i<=N;i++){const u=i/N,d=u*L,wg=amp*Math.sin(2*Math.PI*d/lam-t+phase),x=a.x+ux*d+pxx*wg,y=a.y+uy*d+pyy*wg;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();}
+function setTarget(target){const p=P(),r=wc.getBoundingClientRect(),w=r.width,h=r.height,s=srcWave(w,h,p.sep),x=w*.84;let best=h/2,err=1e9;for(let y=20;y<=h-20;y+=.5){const val=Math.abs(D({x,y},s[1])-D({x,y},s[0]))/p.lam,e=Math.abs(val-target);if(e<err){err=e;best=y;}}sPoint={x,y:best};draw();}
+function drawWave(p){
+  const r=wc.getBoundingClientRect(),w=r.width,h=r.height,s=srcWave(w,h,p.sep),screenX=w*.84;sPoint.x=screenX;sPoint.y=Math.max(22,Math.min(h-22,sPoint.y));
+  wx.clearRect(0,0,w,h);wx.fillStyle='#fdfdfd';wx.fillRect(0,0,w,h);
+  wx.fillStyle='#111827';wx.font='bold 15px sans-serif';wx.fillText('Monochromatic Water Wave Source',24,32);wx.fillText('單色水波波源',24,52);
+  wavy(wx,{x:36,y:h/2},{x:w*.19,y:s[0].y},'#111827',0,p.lam,5);wavy(wx,{x:36,y:h/2},{x:w*.19,y:s[1].y},'#111827',0,p.lam,5);
+  wx.strokeStyle='#1d4ed8';wx.lineWidth=4;wx.beginPath();wx.moveTo(w*.20,20);wx.lineTo(w*.20,h-20);wx.stroke();
+  wx.clearRect(w*.20-3,s[0].y-13,6,26);wx.clearRect(w*.20-3,s[1].y-13,6,26);
+  wx.fillStyle='#1d4ed8';wx.font='bold 14px sans-serif';wx.fillText('Two Slits 雙縫',w*.16,h-8);
+  wx.strokeStyle='#dc2626';wx.lineWidth=4;wx.beginPath();wx.moveTo(screenX,16);wx.lineTo(screenX,h-16);wx.stroke();wx.fillStyle='#dc2626';wx.fillText('Screen 屏幕',screenX-24,h-6);
+  wx.fillStyle='#111827';for(const [i,a] of s.entries()){wx.beginPath();wx.arc(a.x,a.y,5.6,0,2*Math.PI);wx.fill();wx.fillText('S'+(i+1),a.x-10,a.y-12);}
+  wavy(wx,s[0],sPoint,'#2563eb',0,p.lam,7);wavy(wx,s[1],sPoint,'#dc2626',p.phase,p.lam,7);
+  wx.setLineDash([5,5]);wx.strokeStyle='rgba(0,0,0,.45)';wx.lineWidth=1.6;for(const a of s){wx.beginPath();wx.moveTo(a.x,a.y);wx.lineTo(sPoint.x,sPoint.y);wx.stroke();}wx.setLineDash([]);
+  wx.fillStyle='#111827';wx.beginPath();wx.arc(sPoint.x,sPoint.y,6.2,0,2*Math.PI);wx.fill();wx.fillText('P',sPoint.x+10,sPoint.y-8);
+  const r1=D(sPoint,s[0]),r2=D(sPoint,s[1]),dr=Math.abs(r2-r1),c=cls(dr,p.lam,p.phase),status=c.kind.includes('Constructive')?'Constructive interference 相長干涉':c.kind.includes('Destructive')?'Destructive interference 相消干涉':'Partial interference 部分干涉';
+  const bw=288,bh=90,bx=Math.max(10,screenX-bw-18),by=16;wx.fillStyle='rgba(255,255,255,.94)';wx.strokeStyle='rgba(17,24,39,.18)';rr(wx,bx,by,bw,bh,12);wx.fill();wx.stroke();
+  wx.fillStyle='#111827';wx.font='bold 14px sans-serif';wx.fillText('Path difference 路程差',bx+14,by+24);
+  wx.font='bold 18px sans-serif';wx.fillStyle=c.pill==='green'?'#059669':c.pill==='amber'?'#d97706':'#374151';wx.fillText(`Δr = ${dr.toFixed(1)} px ≈ ${c.n.toFixed(2)}λ`,bx+14,by+52);
+  wx.font='bold 13px sans-serif';wx.fillText(status,bx+14,by+76);
+  graph(p,r1,r2,c,status);readout(r1,r2,p);
+}
+function graph(p,r1,r2,c,status){const r=gc.getBoundingClientRect(),w=r.width,h=r.height;gx.clearRect(0,0,w,h);gx.fillStyle='white';gx.fillRect(0,0,w,h);const mid=h/2,scale=h*.18,cycles=2.25,ph1=2*Math.PI*r1/p.lam,ph2=2*Math.PI*r2/p.lam+p.phase;gx.strokeStyle='#e5e7eb';gx.beginPath();gx.moveTo(38,mid);gx.lineTo(w-14,mid);gx.stroke();gx.fillStyle='#6b7280';gx.font='12px sans-serif';gx.fillText('Displacement 位移',8,18);gx.fillText('Time 時間',w-72,h-12);
+  function curve(fn,col,lw){gx.strokeStyle=col;gx.lineWidth=lw;gx.beginPath();for(let i=0;i<=w-54;i++){const tt=t+i/(w-54)*cycles*2*Math.PI,x=38+i,y=mid-scale*fn(tt);if(i===0)gx.moveTo(x,y);else gx.lineTo(x,y);}gx.stroke();}
+  curve(tt=>Math.sin(-tt+ph1),'#2563eb',2);curve(tt=>Math.sin(-tt+ph2),'#dc2626',2);curve(tt=>Math.sin(-tt+ph1)+Math.sin(-tt+ph2),'#059669',3);
+  gx.fillStyle=c.pill==='green'?'#059669':c.pill==='amber'?'#d97706':'#374151';gx.font='bold 15px sans-serif';gx.fillText(`At P: Δr ≈ ${c.n.toFixed(2)}λ → ${status}`,44,h-18);
+}
+function readout(r1,r2,p){const dr=Math.abs(r2-r1),c=cls(dr,p.lam,p.phase),phase=p.phase===0?'In phase 同相':'Antiphase 反相';let exp='';if(p.phase===0){if(Math.abs(c.n-Math.round(c.n))<.08)exp='Δr is close to an integer multiple of λ, so the waves arrive in phase: constructive interference. Δr 接近 λ 的整數倍，所以兩波同相到達：相長干涉。';else if(Math.abs(c.n-(Math.floor(c.n)+.5))<.08)exp='Δr is close to (m + 1/2)λ, so the waves arrive out of phase: destructive interference. Δr 接近 (m + 1/2)λ，所以兩波反相到達：相消干涉。';else exp='This point is between perfect constructive and perfect destructive interference. 此點介乎完全相長與完全相消之間。';}else exp='For antiphase sources, the constructive and destructive conditions are reversed. 對反相波源，相長與相消條件互換。';
+  E.read.innerHTML=`<div><span class="pill ${c.pill}">${c.kind}</span></div>
+  <div><b>Source relation 波源關係：</b>${phase}</div>
+  <div><b>r₁：</b>${r1.toFixed(1)} px</div>
+  <div><b>r₂：</b>${r2.toFixed(1)} px</div>
+  <div><b>Path difference 路程差 Δr：</b>${dr.toFixed(1)} px = <b>${c.n.toFixed(2)}λ</b></div>
+  <div><b>Resultant amplitude 合成振幅：</b>${c.A.toFixed(2)}A</div>
+  <div style="margin-top:6px"><b>Interpretation 解讀：</b>${exp}</div>`;
+}
+function draw(){const p=P();ui(p);p.view==='pattern'?drawPattern(p):drawWave(p);}
+function animate(){const p=P();if(!paused)t+=.035*p.speed;draw();requestAnimationFrame(animate);}
+pc.addEventListener('click',e=>{const r=pc.getBoundingClientRect();pPoint={x:e.clientX-r.left,y:e.clientY-r.top};draw();});
+wc.addEventListener('mousedown',e=>{const r=wc.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(Math.hypot(x-sPoint.x,y-sPoint.y)<16)dragging=true;});
+window.addEventListener('mousemove',e=>{if(!dragging)return;const r=wc.getBoundingClientRect();sPoint={x:r.width*.84,y:Math.max(22,Math.min(r.height-22,e.clientY-r.top))};draw();});
+window.addEventListener('mouseup',()=>dragging=false);
+for(const n of Object.values(E)){if(n instanceof HTMLElement&&(n.tagName==='INPUT'||n.tagName==='SELECT')){n.addEventListener('input',draw);n.addEventListener('change',draw);}}
+E.play.addEventListener('click',()=>{paused=!paused;draw();});
+E.reset.addEventListener('click',()=>{t=0;paused=false;E.view.value='pattern';E.phase.value='0';E.lam.value='28';E.sep.value='190';E.amp.value='15';E.speed.value='48';E.anti.checked=E.node.checked=E.front.checked=E.labels.checked=true;resizeAll();});
+E.b0.addEventListener('click',()=>setTarget(0));E.bh.addEventListener('click',()=>setTarget(.5));E.b1.addEventListener('click',()=>setTarget(1));
+E.view.addEventListener('change',()=>requestAnimationFrame(()=>{resizeAll();if(E.view.value==='waveform')setTarget(1);}));
+window.addEventListener('resize',resizeAll);
+resizeAll();setTarget(1);animate();
+</script>
+</body>
+</html>
